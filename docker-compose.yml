@@ -1,0 +1,106 @@
+version: '3.8'
+
+services:
+
+  # ─── Base de datos compartida ───────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: musicstore-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ─── Auth Service (8080) ────────────────────────────────────────────────────
+  auth-service:
+    build:
+      context: "./auth service"
+    container_name: auth-service
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: mysql
+      DB_USERNAME: root
+      DB_PASSWORD: rootpass
+      JWT_SECRET: musicstore_secret_key_2024_dsy1103_fullstack_segura_nelso
+      JWT_EXPIRATION: 86400000
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ─── User Service (8081) ────────────────────────────────────────────────────
+  user-service:
+    build:
+      context: "./user service"
+    container_name: user-service
+    ports:
+      - "8081:8081"
+    environment:
+      DB_HOST: mysql
+      DB_USERNAME: root
+      DB_PASSWORD: rootpass
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ─── Product Service (8082) ─────────────────────────────────────────────────
+  product-service:
+    build:
+      context: "./product service"
+    container_name: product-service
+    ports:
+      - "8082:8082"
+    environment:
+      DB_HOST: mysql
+      DB_USERNAME: root
+      DB_PASSWORD: rootpass
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ─── Inventory Service (8083) ───────────────────────────────────────────────
+  inventory-service:
+    build:
+      context: "./inventory service"
+    container_name: inventory-service
+    ports:
+      - "8083:8083"
+    environment:
+      DB_HOST: mysql
+      DB_USERNAME: root
+      DB_PASSWORD: rootpass
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ─── Sales Service (8084) ───────────────────────────────────────────────────
+  sales-service:
+    build:
+      context: "./sales service"
+    container_name: sales-service
+    ports:
+      - "8084:8084"
+    environment:
+      DB_HOST: mysql
+      DB_USERNAME: root
+      DB_PASSWORD: rootpass
+      PRODUCT_SERVICE_HOST: product-service
+      INVENTORY_SERVICE_HOST: inventory-service
+    depends_on:
+      mysql:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+
+volumes:
+  mysql_data:
